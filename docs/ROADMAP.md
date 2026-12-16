@@ -48,8 +48,8 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 
 - [x] Check `robots.txt` (done: see data-audit.md). Still to do: read the site's terms of use
 - [ ] Finish the "Still to check" list in data-audit.md
-- [ ] Pick the MVP programs (your major plus 1–2 related ones)
-- [ ] Write 20–30 real student questions with source URLs (your future eval set)
+- [x] Pick the MVP programs: **Computer Science, B.S.** (2024–25 + 2025–27 catalogs)
+- [x] Write 20–30 real student questions with source URLs: 33 in data-audit.md (a few answers still TBD)
 
 **Done when:** every question points to the exact page that answers it.
 
