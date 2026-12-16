@@ -15,6 +15,7 @@ Phase 0: planning. See [docs/ROADMAP.md](docs/ROADMAP.md).
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Step-by-step plan, phase by phase, with what we learn in each |
 | [docs/aws-setup.md](docs/aws-setup.md) | Phase 0.5 walkthrough: console setup, CLI/SSO, first CDK stack, code layout |
 | [docs/COST.md](docs/COST.md) | What this costs to build and run |
+| [docs/crawl-scope.md](docs/crawl-scope.md) | Which main-site pages we crawl and why (202 URLs in `config/`) |
 | [docs/data-audit.md](docs/data-audit.md) | Which B-CU pages hold useful data, and in what format |
 | [docs/architecture.md](docs/architecture.md) | System design (filled in during Phase 2) |
 | [docs/decisions/](docs/decisions/) | Architecture Decision Records: why we chose X over Y |
