@@ -27,14 +27,14 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **AWS services:** IAM, AWS Budgets, CloudTrail, AWS CLI, CDK.
 
 - [x] Create the AWS account.
-- [ ] Turn on **MFA for the root user**, then stop using root.
-- [ ] Create a **budget** of $10/month with email alerts at 50%, 80%, and 100%. Also enable a **Cost Anomaly Detection** monitor.
+- [x] Turn on **MFA for the root user**, then stop using root.
+- [x] Create a **budget** of $10/month with email alerts at 50%, 80%, and 100%. Also enable a **Cost Anomaly Detection** monitor.
 - [ ] Do the five **Free Tier credit activities** ($20 each) and clean up after each.
-- [ ] Create an **IAM admin user** with MFA (no access keys), and sign in to the CLI with `aws login`. On the Free plan, don't enable IAM Identity Center or Organizations: it auto-upgrades the account and expires the credits.
-- [ ] Pick one region and stick to it (suggestion: `us-east-1`, which gets new services first).
-- [ ] Install the AWS CLI and CDK; run `cdk bootstrap`.
+- [ ] Create an **IAM admin user** with MFA (no access keys), and sign in to the CLI with `aws login`. *(User + `aws login` done; MFA on `rohan-admin` still missing.)* On the Free plan, don't enable IAM Identity Center or Organizations: it auto-upgrades the account and expires the credits.
+- [x] Pick one region and stick to it (suggestion: `us-east-1`, which gets new services first).
+- [x] Install the AWS CLI and CDK; run `cdk bootstrap`.
 - [ ] Check in the **Bedrock console** which Claude models and embedding models your region offers, and request access to them.
-- [ ] Deploy a "hello world" CDK stack (one S3 bucket), then **destroy it** with `cdk destroy`. You've just learned the whole infrastructure-as-code loop.
+- [x] Deploy a "hello world" CDK stack (one S3 bucket), then **destroy it** with `cdk destroy`. You've just learned the whole infrastructure-as-code loop.
 
 **Done when:** you can deploy and destroy a stack from your terminal, and the budget alert email is confirmed.
 
