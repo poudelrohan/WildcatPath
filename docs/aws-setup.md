@@ -153,25 +153,21 @@ One repository ("monorepo"), with infrastructure and application code side by si
 WildcatPath/
 ├── infra/                     # CDK app (Python): the "what exists in AWS"
 │   ├── app.py                 # wires stacks together, picks env (dev/prod)
-│   └── stacks/
-│       ├── storage_stack.py   # S3 buckets, DynamoDB tables   (stateful, RETAIN)
-│       ├── ingestion_stack.py # Step Functions crawler, SQS, processing Lambdas
-│       ├── search_stack.py    # S3 Vectors index, embedding config
+│   └── infra/
+│       ├── storage_stack.py   # S3 bucket, DynamoDB tables   (stateful, RETAIN)
+│       ├── crawler_stack.py   # fetch_page Lambda, Step Functions crawl workflow
+│       ├── knowledge_stack.py # Bedrock Managed Knowledge Base + S3 data source (ADR 0003)
 │       ├── api_stack.py       # Cognito, API Gateway, chat Lambda
 │       └── monitoring_stack.py# CloudWatch dashboards, alarms
 │
 ├── core/                      # pure Python package: the "brains", no AWS calls
 │   └── wildcatpath_core/
-│       ├── urls.py            # which URLs to crawl, robots rules, URL → S3 key
-│       ├── clean.py           # HTML → clean text/Markdown
-│       ├── chunk.py           # split by headings, attach metadata
+│       ├── crawl.py           # URL rules, URL → S3 key, content hash, metadata files
 │       ├── prompts.py         # system prompt, citation formatting
 │       └── requirements.py    # degree-requirement models + progress math (Phase 8)
 │
 ├── functions/                 # Lambda handlers: thin glue, one folder each
 │   ├── fetch_page/handler.py
-│   ├── process_document/handler.py
-│   ├── chunk_and_embed/handler.py
 │   └── chat/handler.py
 │
 ├── web/                       # Next.js frontend (Phase 7)
@@ -195,5 +191,5 @@ You'll grow into this layout. For Phase 3 you need only `infra/` (storage + inge
 
 ## After this: what's next
 1. Finish Phase 1 in [ROADMAP.md](ROADMAP.md): pick your MVP major, write 20–30 real questions with source URLs.
-2. Phase 2: draw the final diagram, list DynamoDB access patterns, write your first ADRs (e.g. "S3 Vectors vs Aurora pgvector").
+2. Phase 2: draw the final diagram, list DynamoDB access patterns, write your first ADRs (e.g. "S3 layout", "Managed Knowledge Base").
 3. Phase 3: the crawler, starting with the `storage_stack` you basically already built in Part C.

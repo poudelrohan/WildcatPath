@@ -64,7 +64,7 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 - [ ] Finalize the diagram in [architecture.md](architecture.md)
 - [ ] Design the **DynamoDB** tables from your access patterns (list the queries first, then the keys)
 - [ ] Design the **S3 layout** (`raw/`, `clean/`, `pdf/`, with catalog year and date in the keys)
-- [ ] Write ADRs for: vector store (S3 Vectors vs. Aurora pgvector), embedding model, LLM per task, crawler design
+- [ ] Write ADRs for: LLM per task, crawler design. *(Vector store, embedding model and chunking: decided by the Managed Knowledge Base, [ADR 0003](decisions/0003-managed-knowledge-base.md).)*
 - [ ] Define the MVP scope: what's in v1, and what's explicitly out
 
 **Done when:** someone else could read architecture.md and understand how the pieces fit.
@@ -78,31 +78,36 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **You'll learn:** serverless functions, workflow orchestration, retries, idempotency.
 **AWS services:** S3, Lambda, Step Functions, EventBridge Scheduler, CloudWatch Logs.
 
-- [ ] CDK stack: an S3 bucket with versioning, encryption, and **Block Public Access** on
-- [ ] Lambda `fetch_page`: downloads one URL and saves the raw HTML or PDF to S3 with metadata (URL, fetch time, content hash)
-- [ ] Step Functions workflow: read the URL list → a **Map state with concurrency 1** → `fetch_page` → a **Wait state of 120 seconds** (respects the catalog's crawl-delay)
-- [ ] Skip unchanged pages: compare the content hash with the last saved version
-- [ ] Retries with backoff on failures, plus a **dead-letter path** for URLs that keep failing
-- [ ] Run it for your MVP programs only, then check the S3 objects by hand
+- [x] CDK stack: an S3 bucket with versioning, encryption, and **Block Public Access** on
+- [x] Lambda `fetch_page`: downloads one URL and saves the raw HTML or PDF to S3 with metadata (URL, fetch time, content hash)
+- [x] Step Functions workflow: read the URL list → a **Map state with concurrency 1** → `fetch_page` → a **Wait state of 1 second** (the catalog isn't crawled, so its 120 s crawl-delay doesn't apply)
+- [x] Skip unchanged pages: compare the content hash with the last saved version
+- [x] Retries with backoff on failures, plus a **failure path** for URLs that keep failing (marked `failed` in the run summary)
+- [x] Run it on the 202 seed URLs, then check the S3 objects by hand (2026-12-16: 201 new, 1 unchanged, 1 duplicate; second run 202 unchanged)
+- [ ] **EventBridge Scheduler** starts the crawl weekly
+- [ ] Optional: follow links one step deep from the seed pages ([crawl-scope.md](crawl-scope.md))
 
 **Done when:** one Step Functions run fills S3 with your MVP pages, and a second run downloads nothing new.
 
 ---
 
-## Phase 4: Processing and indexing
+## Phase 4: Indexing with a Managed Knowledge Base
 
-**Goal:** turn raw pages into clean text, chunks, and searchable vectors.
+**Goal:** make the crawled pages searchable, with Bedrock doing the parsing, chunking, embedding and storage ([ADR 0003](decisions/0003-managed-knowledge-base.md)).
 
-**You'll learn:** event-driven pipelines, document AI, embeddings, vector search.
-**AWS services:** S3 event notifications, SQS, Lambda, Textract, Bedrock (embeddings), S3 Vectors.
+**You'll learn:** managed RAG services, metadata filtering, IAM for AWS services, keeping an index in sync.
+**AWS services:** Bedrock Knowledge Bases (managed), S3, Step Functions.
 
-- [ ] When a new raw object lands in S3, it triggers processing (S3 event → **SQS queue** → Lambda). The queue lets you absorb bursts and retry failures.
-- [ ] Lambda `clean_html`: strips navigation and converts to Markdown, saved under `clean/`
-- [ ] **Textract** for PDFs (academic calendars, handbook). Find out first whether they're text PDFs or scans.
-- [ ] Lambda `chunk_and_embed`: splits by heading, calls a **Bedrock embedding model**, and writes vectors plus metadata (URL, program, catalog year) to **S3 Vectors**
-- [ ] Unit tests for cleaning and chunking (pytest, with saved HTML fixtures, no AWS calls)
+- [ ] Before building: check the exact prices on the Bedrock pricing page, and enable Claude Haiku in the Bedrock console
+- [ ] Metadata files: `fetch_page` writes `meta/...metadata.json` next to each page's path, with `source_url` and `site`. A small helper in `wildcatpath_core` builds the key and the JSON, with unit tests. (Confirm the exact layout in the managed S3 connector docs first.)
+- [ ] Backfill metadata files for the 202 pages already in `raw/www/`
+- [ ] CDK stack `WildcatPath-Knowledge`: an IAM role that can only read `raw/` and `meta/`, a Knowledge Base with `type: MANAGED`, and an S3 data source limited to `raw/www/` and `raw/catalog/`
+- [ ] First sync (ingestion job); check it reports no failed files
+- [ ] `Retrieve` test: "computer science credit hours" returns the right page, with its cookman.edu URL in the metadata
+- [ ] Quality check: run `Retrieve` on ~10 audit questions. If menus or footers crowd the results, add a cleaning step that writes Markdown to `clean/` and point the Knowledge Base there instead
+- [ ] Crawl workflow: last step starts a Knowledge Base sync, so the weekly crawl keeps the index fresh
 
-**Done when:** a similarity query for "computer science credit hours" returns the right chunk.
+**Done when:** a `Retrieve` call for "computer science credit hours" returns the right chunk with its source URL, and a re-crawl + sync updates only changed pages.
 
 ---
 
@@ -111,9 +116,9 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **Goal:** ask a question, get a cited answer. Prove the core works before building an API around it.
 
 **You'll learn:** how RAG actually works, prompting, LLM calls through Bedrock.
-**AWS services:** Bedrock (Claude), S3 Vectors.
+**AWS services:** Bedrock (Claude, Converse API), Bedrock Knowledge Bases (`Retrieve`).
 
-- [ ] Local Python script: embed the question → query S3 Vectors (filtered by program and catalog year) → send the top chunks to Claude on Bedrock → print the answer with source URLs
+- [ ] Local Python script: `Retrieve` the top chunks from the Knowledge Base (filtered by catalog year when it matters) → send them to Claude on Bedrock with the Converse API → print the answer with source URLs
 - [ ] Prompt rules: answer only from the given sources, always cite, say "I don't know" otherwise
 - [ ] Run 10 of your audit questions; write down which fail and why
 
@@ -132,7 +137,7 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 - [ ] `/chat` endpoint: Lambda behind API Gateway with a Cognito authorizer. Use a function URL instead if you want streamed answers.
 - [ ] **DynamoDB** tables for users, chat history, and progress (on-demand billing)
 - [ ] Every Lambda gets its own IAM role with **only** the permissions it needs. Review them.
-- [ ] Rate limiting: API Gateway throttling plus a per-user daily question count in DynamoDB
+- [ ] Rate limiting: API Gateway throttling plus a per-user daily question count in DynamoDB. A must, not a nice-to-have: every Knowledge Base search costs money
 - [ ] Integration tests against the deployed dev stack
 
 **Done when:** a signed-in user can chat via curl, and an unsigned request is rejected.
@@ -183,7 +188,7 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 - [ ] GitHub Actions: lint, test, `cdk synth` on every PR; `cdk deploy` on merge to `main`
 - [ ] GitHub → AWS through **OIDC** (no AWS keys stored in GitHub)
 - [ ] Separate `dev` and `prod` stacks
-- [ ] **EventBridge Scheduler** runs the crawler weekly; only changed pages get reprocessed
+- [ ] Weekly crawl + Knowledge Base sync runs on its own; only changed pages get re-indexed
 - [ ] CloudWatch dashboard: requests, errors, latency, tokens, and cost per day
 - [ ] Alarms: Lambda errors, failed crawler runs, daily spend
 
@@ -196,11 +201,11 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **Goal:** numbers for your resume, plus a managed-vs-custom comparison.
 
 **You'll learn:** evaluation, experiment design.
-**AWS services:** Bedrock Knowledge Bases (for comparison).
+**AWS services:** Bedrock Knowledge Bases (customer-managed, for comparison), S3 Vectors.
 
 - [ ] Turn your Phase 1 questions into an eval set and measure retrieval hit rate and answer accuracy
-- [ ] Try one change at a time (chunk size, metadata filters, model, prompt) and record results
-- [ ] **Experiment:** build the same thing with a **Bedrock Knowledge Base** and its web crawler (check that it respects the crawl-delay first!), run the same eval, and compare accuracy, cost, and effort. Then tear it down.
+- [ ] Try one change at a time (metadata filters, number of results, cleaned vs. raw pages, model, prompt) and record results
+- [ ] **Experiment:** build a **customer-managed Knowledge Base on S3 Vectors** over the same S3 data, where you choose the chunking (fixed, hierarchical, semantic). Run the same eval and compare accuracy, cost per question, and effort against the managed one. Then tear it down.
 - [ ] Measure p50/p95 latency and cost per question
 
 **Done when:** you have a results table you can explain in an interview.

@@ -24,18 +24,15 @@
  │                                  │                                              │
  │                                  ▼                                              │
  │        S3 raw/www/<site path>  +  DynamoDB Pages (hash, status, dates)          │
- │                                  │  (only if the content hash changed)          │
+ │        + S3 meta/<path>.metadata.json (source URL, site)                        │
  │                                  ▼                                              │
- │                     S3 event ──► SQS queue ──► Lambda process_document          │
- │                                                 ├─ HTML → clean Markdown        │
- │                                                 ├─ PDF  → Textract → text       │
- │                                                 └─ save to S3 clean/            │
- │                                                        │                        │
- │                                                        ▼                        │
- │                                  Lambda chunk_and_embed                         │
- │                                   ├─ split by headings, attach metadata         │
- │                                   ├─ Bedrock embedding model                    │
- │                                   └─ write vectors ──► S3 Vectors index         │
+ │                    Step Functions last step: start Knowledge Base sync          │
+ │                                  │  (re-indexes only changed files)             │
+ │                                  ▼                                              │
+ │            Bedrock Managed Knowledge Base  (ADR 0003)                           │
+ │             ├─ S3 data source: raw/www/ + raw/catalog/                          │
+ │             ├─ managed parsing (HTML + PDF), chunking, embeddings               │
+ │             └─ managed vector store (hidden, nothing to run)                    │
  │                                                                                 │
  │  (Phase 8) Bedrock batch inference: program pages ──► structured requirements   │
  │                                                       ──► DynamoDB              │
@@ -51,7 +48,7 @@
  │     ▼                                                                           │
  │  Lambda chat                                                                    │
  │   ├─ load profile + progress ◄── DynamoDB                                       │
- │   ├─ embed question (Bedrock) ──► query S3 Vectors (filter: program, year)      │
+ │   ├─ Retrieve from the Knowledge Base (filter: catalog year)                    │
  │   ├─ Claude on Bedrock, with tools: get_requirements, get_my_progress           │
  │   ├─ save chat turn ──► DynamoDB                                                │
  │   └─ stream answer + source URLs back                                           │
@@ -70,11 +67,9 @@
 | Crawl state | DynamoDB `Pages` | One item per URL: hash, status, redirects, dates ([ADR 0002](decisions/0002-dynamodb-crawl-state.md)) |
 | Catalog pages | Manual upload to S3 | Saved from a browser into `raw/catalog/<year>/` |
 | Scheduling | EventBridge Scheduler | Weekly re-crawl |
-| Processing queue | SQS (+ dead-letter queue) | Absorbs bursts, retries failed documents |
 | Compute | Lambda (Python) | One function per job |
-| PDF text | Textract | Only for PDFs (calendars, handbook) |
-| Embeddings | Bedrock | Model chosen in Phase 2 (ADR) |
-| Vector store | S3 Vectors | Alternative: Aurora PostgreSQL + pgvector (ADR) |
+| Parsing, chunking, embeddings, vector store | Bedrock Managed Knowledge Base | All managed; S3 data source; metadata files for filters and source links ([ADR 0003](decisions/0003-managed-knowledge-base.md)) |
+| Search | Knowledge Base `Retrieve` API | About $1 per 1,000 calls, so the chat API rate-limits per user |
 | App data | DynamoDB (on-demand) | One table per purpose, added per phase: Users, Chats (Phase 6), Requirements, Progress (Phase 8) |
 | LLM | Claude on Bedrock | Haiku 5.5 to start; switch to Sonnet 5.5 only if evals justify it |
 | API | API Gateway HTTP API or Lambda function URL | Function URL if streaming matters |
@@ -91,7 +86,8 @@ s3://wildcatpath-data-<account-id>/
   raw/www/osas/tuition.html                      exact download, never edited
   raw/www/registrar/_files/Official 2026-2027 Academic Calendar_BCU.pdf
   raw/catalog/2024-2025/program-cs-bs.html       manual upload (later)
-  clean/www/osas/tuition.html.md                 Markdown version (raw key + .md)
+  meta/www/osas/tuition.html.metadata.json       source URL + site, read by the Knowledge Base
+  clean/www/osas/tuition.html.md                 only if we add a cleaning step (ADR 0003)
   runs/2026-12-20T140000Z.json                   one summary per crawl
 ```
 
@@ -112,9 +108,7 @@ Versioning on, old versions deleted after 365 days, public access blocked, HTTPS
 
 ## To decide in Phase 2 (ADRs)
 
-- [ ] Vector store: S3 Vectors vs. Aurora pgvector
-- [ ] Embedding model
-- [ ] Chunking strategy
+- [x] Vector store, embedding model, chunking: Bedrock Managed Knowledge Base handles all three ([ADR 0003](decisions/0003-managed-knowledge-base.md))
 - [x] DynamoDB design: several tables, one per purpose ([ADR 0002](decisions/0002-dynamodb-crawl-state.md))
 - [ ] API: API Gateway vs. Lambda function URL (streaming)
 - [x] How the crawler gets its URL list: checked seed list + links 1 step deep ([crawl-scope.md](crawl-scope.md))

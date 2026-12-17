@@ -43,7 +43,7 @@ Rules:
 - **Versioning on.** Old versions (when a page changes) are **deleted automatically after 365 days** by a lifecycle rule. Unfinished uploads are cleaned up after 7 days.
 - **Block all public access, enforce HTTPS, S3-managed encryption.**
 - **Removal policy RETAIN:** deleting the stack leaves the bucket and its data alone.
-- **Vectors live elsewhere:** the search index goes in a separate S3 Vectors bucket (Phase 4).
+- **Vectors live elsewhere:** the search index goes in a separate S3 Vectors bucket (Phase 4). *Update 2026-12-17: replaced by the Managed Knowledge Base's own store, and `meta/` added for its metadata files; `clean/` is now optional. See [ADR 0003](0003-managed-knowledge-base.md).*
 
 ## Consequences
 

@@ -23,8 +23,8 @@ Phase 0: planning. See [docs/ROADMAP.md](docs/ROADMAP.md).
 ## Planned stack (AWS-first; not final until Phase 2)
 
 - **Infrastructure as code:** AWS CDK (Python)
-- **Ingestion:** Step Functions + Lambda crawler → S3 → SQS → Lambda processing, with Textract for PDFs
-- **Search:** Bedrock embeddings + S3 Vectors
+- **Ingestion:** Step Functions + Lambda crawler → S3 → Bedrock Knowledge Base sync
+- **Search:** Bedrock Managed Knowledge Base (parsing, chunking, embeddings and vector store all managed)
 - **AI:** Claude on Amazon Bedrock
 - **App:** API Gateway / Lambda, DynamoDB, Cognito, Next.js on Amplify Hosting
 - **Ops:** EventBridge Scheduler, CloudWatch, GitHub Actions with OIDC
