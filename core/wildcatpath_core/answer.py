@@ -45,6 +45,29 @@ def sources_from_results(results: list[dict]) -> list[Source]:
     return list(by_url.values())
 
 
+def merge_results(*result_lists: list[dict], limit: int) -> list[dict]:
+    """Combine Retrieve results from several queries by taking turns, dropping repeats.
+
+    Turns, not one big sort by score: scores from different queries aren't on the
+    same scale, and a pure sort let the keyword search push out the page that
+    actually answered the question. Taking turns keeps each query's best chunks.
+    Repeats are found by chunk id when Bedrock gives one, else by the text itself.
+    """
+    merged: list[dict] = []
+    seen: set[str] = set()
+    longest = max((len(results) for results in result_lists), default=0)
+    for rank in range(longest):
+        for results in result_lists:
+            if rank >= len(results) or len(merged) >= limit:
+                continue
+            result = results[rank]
+            key = result.get("metadata", {}).get("_chunk_id") or result.get("content", {}).get("text", "")
+            if key not in seen:
+                seen.add(key)
+                merged.append(result)
+    return merged
+
+
 def context_block(sources: list[Source]) -> str:
     """The text the model reads: each source's number, URL and chunks."""
     parts = []

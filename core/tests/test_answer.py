@@ -64,6 +64,41 @@ def test_prompt_is_written_and_wraps_sources_in_tags():
     from wildcatpath_core.prompts import SYSTEM_PROMPT, build_user_message
 
     assert "only" in SYSTEM_PROMPT and "unofficial" in SYSTEM_PROMPT
-    message = build_user_message("  How much is tuition? ", "[1] https://x\ntext")
+    message = build_user_message("  How much is tuition? ", "[1] https://x\ntext", today="2026-12-17")
     assert message.startswith("<sources>\n[1] https://x\ntext\n</sources>")
+    assert "Today's date: 2026-12-17" in message
     assert message.endswith("Student question: How much is tuition?")
+
+
+def chunk(chunk_id, score, url=TUITION):
+    return {"content": {"text": chunk_id}, "metadata": {"source_url": url, "_chunk_id": chunk_id}, "score": score}
+
+
+def test_merge_takes_turns_drops_repeats_and_stops_at_limit():
+    from wildcatpath_core.answer import merge_results
+
+    question = [chunk("a", 0.5), chunk("b", 0.4), chunk("e", 0.3)]
+    keywords = [chunk("c", 0.9), chunk("a", 0.8), chunk("d", 0.7)]
+    merged = merge_results(question, keywords, limit=4)
+    # a, c (rank 1 of each), b (rank 2; keywords' "a" is a repeat), e (rank 3) -> limit 4
+    assert [r["content"]["text"] for r in merged] == ["a", "c", "b", "e"]
+
+
+def test_merge_keeps_the_questions_best_chunk_even_with_lower_score():
+    from wildcatpath_core.answer import merge_results
+
+    merged = merge_results([chunk("faq", 0.3)], [chunk("x", 0.9), chunk("y", 0.8)], limit=2)
+    assert "faq" in [r["content"]["text"] for r in merged]
+
+
+def test_merge_without_chunk_ids_uses_text():
+    from wildcatpath_core.answer import merge_results
+
+    same = {"content": {"text": "same"}, "metadata": {}, "score": 0.3}
+    assert len(merge_results([same], [dict(same)], limit=5)) == 1
+
+
+def test_rewrite_prompt_exists():
+    from wildcatpath_core.prompts import REWRITE_PROMPT
+
+    assert "only the query" in REWRITE_PROMPT
