@@ -98,7 +98,9 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **You'll learn:** managed RAG services, metadata filtering, IAM for AWS services, keeping an index in sync.
 **AWS services:** Bedrock Knowledge Bases (managed), S3, Step Functions.
 
-- [ ] Before building: check the exact prices on the Bedrock pricing page, and enable Claude Haiku in the Bedrock console
+- [x] Before building: confirm prices and region ($5/GB-month, $0.001 per `Retrieve`, `us-east-1` supported; see ADR 0003 "Checks")
+- [ ] Submit the Anthropic use-case form in the Bedrock console so the account can call Claude Haiku 5.5 (needed by Phase 5)
+- [ ] One-file test: does a metadata file under `meta/` get picked up, and does `Retrieve` return `source_url`?
 - [ ] Metadata files: `fetch_page` writes `meta/...metadata.json` next to each page's path, with `source_url` and `site`. A small helper in `wildcatpath_core` builds the key and the JSON, with unit tests. (Confirm the exact layout in the managed S3 connector docs first.)
 - [ ] Backfill metadata files for the 202 pages already in `raw/www/`
 - [ ] CDK stack `WildcatPath-Knowledge`: an IAM role that can only read `raw/` and `meta/`, a Knowledge Base with `type: MANAGED`, and an S3 data source limited to `raw/www/` and `raw/catalog/`

@@ -50,4 +50,15 @@ How it fits together:
 - Risk: navigation menus and footers on every B-CU page might crowd search results. Phase 4 includes a check on about 10 audit questions; if it's bad, we add a cleaning step that writes to `clean/` and point the Knowledge Base there.
 - Phase 10 changes: instead of comparing "custom vs. Knowledge Base", we compare this Managed Knowledge Base against a customer-managed one on S3 Vectors (option 2), using the same eval set.
 - Revisit if: search volume makes the per-search fee matter (around 20,000 questions/month ≈ $20), evals show chunking is the bottleneck, or the managed service lacks something we need.
-- To verify before deploying: exact prices on the [Bedrock pricing page](https://aws.amazon.com/bedrock/pricing/), and that the Managed Knowledge Base is available in `us-east-1` (the CloudFormation resource type there already lists `MANAGED`).
+
+## Checks (2026-12-17)
+
+- **Prices, confirmed** from the AWS Price List API (service code `AmazonBedrockAgentCore`, `us-east-1`): storage **$5.00 per GB-month**, `Retrieve` **$0.001 per query**, agentic retrieval $0.004 per query (we don't plan to use it). No minimum or idle charge is listed.
+- **Region, confirmed:** the price list has Managed Knowledge Base rates for `us-east-1`, and CloudFormation there accepts `Type: MANAGED`.
+- **Claude Haiku 5.5:** listed in `us-east-1`, called through the inference profile `us.anthropic.claude-haiku-5-5`. Our account is **not authorized yet** (`authorizationStatus: NOT_AUTHORIZED`), so the one-time Anthropic use-case form has to be submitted in the Bedrock console before Phase 5.
+- **Metadata files, partly confirmed** ([managed S3 connector docs](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-ds-s3.html)):
+  - Name: `<file name>.metadata.json`, e.g. `tuition.html.metadata.json`. Max 10 KB.
+  - Format: `{"metadataAttributes": {"source_url": {"value": {"type": "STRING", "stringValue": "https://..."}}}}`. Numbers use `"type": "NUMBER", "numberValue": ...`.
+  - Don't start our own attribute names with `_`: the service reserves those (`_source_uri`, `_data_source_id`).
+  - Filters on a managed KB support `equals`, `in`, `notIn`, `greaterThan` and `lessThan`, but not `startsWith` or `stringContains`. So `catalog_year` must be an exact string like `"2024-2025"`.
+  - **Not documented:** how files under `metadataFilesPrefix` map to documents (the docs also say "in the same Amazon S3 path"), and whether our own attributes come back in `Retrieve` results. Phase 4 starts with a one-file test: sync `raw/www/osas/tuition.html` with a metadata file at `meta/raw/www/osas/tuition.html.metadata.json`, then check that `Retrieve` returns `source_url`. If it doesn't, we fall back to putting the metadata file next to the page in `raw/`. A metadata file isn't a download, but it's a small exception to ADR 0001.

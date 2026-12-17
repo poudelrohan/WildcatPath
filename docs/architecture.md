@@ -71,7 +71,7 @@
 | Parsing, chunking, embeddings, vector store | Bedrock Managed Knowledge Base | All managed; S3 data source; metadata files for filters and source links ([ADR 0003](decisions/0003-managed-knowledge-base.md)) |
 | Search | Knowledge Base `Retrieve` API | About $1 per 1,000 calls, so the chat API rate-limits per user |
 | App data | DynamoDB (on-demand) | One table per purpose, added per phase: Users, Chats (Phase 6), Requirements, Progress (Phase 8) |
-| LLM | Claude on Bedrock | Haiku 5.5 to start; switch to Sonnet 5.5 only if evals justify it |
+| LLM | Claude on Bedrock (Converse API) | Haiku 5.5 (`us.anthropic.claude-haiku-5-5`) to start; switch to Sonnet 5.5 only if evals justify it. **Not tied to one model:** the model ID is a string in SSM (`/wildcatpath/chat-model-id`), read by the chat Lambda, so a swap needs no code change or deploy. IAM allows only an approved list of models. Run the eval set before any switch |
 | API | API Gateway HTTP API or Lambda function URL | Function URL if streaming matters |
 | Auth | Cognito user pool | JWTs checked by the API |
 | Frontend hosting | Amplify Hosting | Connected to GitHub |
