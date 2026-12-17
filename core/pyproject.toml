@@ -1,0 +1,9 @@
+[project]
+name = "wildcatpath-core"
+version = "0.1.0"
+description = "Pure-Python logic for WildcatPath (no AWS calls)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
