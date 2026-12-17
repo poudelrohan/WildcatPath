@@ -7,7 +7,7 @@
 1. **Serverless first:** nothing runs (or bills) when nobody is using it.
 2. **Everything in code:** all infrastructure is AWS CDK (Python). No resources created by clicking.
 3. **Least privilege:** every Lambda has its own IAM role with only the permissions it needs.
-4. **Polite crawling:** one request at a time, 120 seconds apart on the catalog (its robots.txt asks for this).
+4. **Polite crawling, no evasion:** one request at a time, about 1 second apart on www.cookman.edu. The catalog is behind AWS WAF bot control, so it's **not crawled**: its pages are saved by hand and uploaded (see [data-audit.md](data-audit.md)).
 5. **Idempotent pipeline:** re-running any step doesn't create duplicates; unchanged pages are skipped.
 
 ## Diagram
@@ -19,11 +19,11 @@
  │        │                                                                        │
  │        ▼                                                                        │
  │  Step Functions: crawler workflow                                               │
- │   ├─ load URL list (catalog programs + filtered sitemap pages)                  │
- │   └─ Map (concurrency 1):  Lambda fetch_page ──► Wait 120s ──► next URL         │
+ │   ├─ load URL list (config/www-seed-urls.txt + links 1 step deep)              │
+ │   └─ Map (concurrency 1):  Lambda fetch_page ──► Wait ~1s ──► next URL          │
  │                                  │                                              │
  │                                  ▼                                              │
- │                     S3  raw/{source}/{catalog_year}/{page}.html|.pdf            │
+ │        S3 raw/www/<site path>  +  DynamoDB Pages (hash, status, dates)          │
  │                                  │  (only if the content hash changed)          │
  │                                  ▼                                              │
  │                     S3 event ──► SQS queue ──► Lambda process_document          │
@@ -66,14 +66,16 @@
 | Component | AWS service | Notes |
 |---|---|---|
 | Document storage | S3 | Versioning on, Block Public Access on, encrypted |
-| Crawler orchestration | Step Functions (Standard) | Map state, concurrency 1, Wait 120s, retries, failure path |
+| Crawler orchestration | Step Functions (Standard) | Map state, concurrency 1, short Wait, retries, failure path |
+| Crawl state | DynamoDB `Pages` | One item per URL: hash, status, redirects, dates ([ADR 0002](decisions/0002-dynamodb-crawl-state.md)) |
+| Catalog pages | Manual upload to S3 | Saved from a browser into `raw/catalog/<year>/` |
 | Scheduling | EventBridge Scheduler | Weekly re-crawl |
 | Processing queue | SQS (+ dead-letter queue) | Absorbs bursts, retries failed documents |
 | Compute | Lambda (Python) | One function per job |
 | PDF text | Textract | Only for PDFs (calendars, handbook) |
 | Embeddings | Bedrock | Model chosen in Phase 2 (ADR) |
 | Vector store | S3 Vectors | Alternative: Aurora PostgreSQL + pgvector (ADR) |
-| App data | DynamoDB (on-demand) | Users, progress, chats, programs, requirements |
+| App data | DynamoDB (on-demand) | One table per purpose, added per phase: Users, Chats (Phase 6), Requirements, Progress (Phase 8) |
 | LLM | Claude on Bedrock | Haiku 5.5 to start; switch to Sonnet 5.5 only if evals justify it |
 | API | API Gateway HTTP API or Lambda function URL | Function URL if streaming matters |
 | Auth | Cognito user pool | JWTs checked by the API |
@@ -82,21 +84,24 @@
 | CI/CD | GitHub Actions + OIDC | No stored AWS keys |
 | Monitoring | CloudWatch | Dashboard + alarms |
 
-## S3 layout (draft)
+## S3 layout (decided: [ADR 0001](decisions/0001-s3-layout.md))
 
 ```
-s3://wildcatpath-docs-<account>/
-  raw/catalog/2025-2027-ug/program-5017.html
-  raw/catalog/2025-2027-ug/course-58172.html
-  raw/site/osas/tuition.html
-  raw/site/registrar/official-2026-2027-academic-calendar.pdf
-  clean/...            (same keys, .md)
-  manifests/crawl-2026-12-20.json   (what was fetched, hashes, failures)
+s3://wildcatpath-data-<account-id>/
+  raw/www/osas/tuition.html                      exact download, never edited
+  raw/www/registrar/_files/Official 2026-2027 Academic Calendar_BCU.pdf
+  raw/catalog/2024-2025/program-cs-bs.html       manual upload (later)
+  clean/www/osas/tuition.html.md                 Markdown version (raw key + .md)
+  runs/2026-12-20T140000Z.json                   one summary per crawl
 ```
 
-## DynamoDB access patterns (start here in Phase 2)
+Versioning on, old versions deleted after 365 days, public access blocked, HTTPS only, RETAIN on stack delete.
 
-Design DynamoDB from the queries you need, not from entities. Draft list:
+## DynamoDB
+
+**Now:** `Pages`, one item per crawled URL, partition key `url`, with a GSI on `content_hash` for duplicate detection. Full schema in [ADR 0002](decisions/0002-dynamodb-crawl-state.md).
+
+**Later** (each designed in its own phase from these access patterns):
 
 1. Get a user's profile (major, minor, catalog year)
 2. Get all courses a user has completed or planned
@@ -110,7 +115,8 @@ Design DynamoDB from the queries you need, not from entities. Draft list:
 - [ ] Vector store: S3 Vectors vs. Aurora pgvector
 - [ ] Embedding model
 - [ ] Chunking strategy
-- [ ] DynamoDB design: single table vs. several tables
+- [x] DynamoDB design: several tables, one per purpose ([ADR 0002](decisions/0002-dynamodb-crawl-state.md))
 - [ ] API: API Gateway vs. Lambda function URL (streaming)
-- [ ] How the crawler gets its URL list (catalog program index + filtered sitemap)
+- [x] How the crawler gets its URL list: checked seed list + links 1 step deep ([crawl-scope.md](crawl-scope.md))
+- [x] S3 layout ([ADR 0001](decisions/0001-s3-layout.md))
 - [ ] MVP scope
