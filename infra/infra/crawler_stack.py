@@ -11,12 +11,22 @@ from aws_cdk import (
     Tags,
     aws_lambda as _lambda,
     aws_logs as logs,
+    aws_stepfunctions as sfn,
+    aws_stepfunctions_tasks as tasks,
 )
 from constructs import Construct
 
 from infra.storage_stack import StorageStack
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+SEED_FILE = REPO_ROOT / "config" / "www-seed-urls.txt"
+PAUSE_BETWEEN_PAGES = Duration.seconds(1)  # politeness: docs/crawl-scope.md
+
+
+def load_seed_urls() -> list[str]:
+    """Read config/www-seed-urls.txt: one URL per line, blank lines and # comments ignored."""
+    lines = SEED_FILE.read_text().splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
 
 
 @jsii.implements(ILocalBundling)
@@ -54,7 +64,7 @@ def lambda_code(function_dir: str) -> _lambda.Code:
 
 
 class CrawlerStack(Stack):
-    """The crawler: fetch_page Lambda now, the Step Functions workflow next."""
+    """The crawler: the fetch_page Lambda and the workflow that runs it over every URL."""
 
     def __init__(
         self, scope: Construct, construct_id: str, *, storage: StorageStack, **kwargs
@@ -86,5 +96,68 @@ class CrawlerStack(Stack):
         # Least privilege: write only under raw/www/, read/write only the Pages table.
         storage.bucket.grant_put(self.fetch_page, "raw/www/*")
         storage.pages_table.grant_read_write_data(self.fetch_page)
+
+        # --- The crawl workflow (Step Functions) ---
+        # 1. Start with the seed list, baked in at deploy time.
+        load_urls = sfn.Pass(
+            self,
+            "LoadSeedUrls",
+            result=sfn.Result.from_array([{"url": u} for u in load_seed_urls()]),
+        )
+
+        # 2. For each URL: fetch it, then pause. One at a time.
+        fetch = tasks.LambdaInvoke(
+            self,
+            "FetchOnePage",
+            lambda_function=self.fetch_page,
+            payload=sfn.TaskInput.from_object({"url.$": "$.url"}),
+            payload_response_only=True,  # keep just the handler's return value
+        )
+        fetch.add_retry(
+            errors=["States.ALL"],
+            interval=Duration.seconds(10),
+            backoff_rate=3,
+            max_attempts=2,
+        )
+        mark_failed = sfn.Pass(
+            self,
+            "MarkFailed",
+            parameters={"url.$": "$.url", "result": "failed", "error.$": "$.error.Error"},
+        )
+        fetch.add_catch(mark_failed, result_path="$.error")  # one bad page never stops the crawl
+
+        pause = sfn.Wait(
+            self, "PauseBetweenPages", time=sfn.WaitTime.duration(PAUSE_BETWEEN_PAGES)
+        )
+        fetch.next(pause)
+        mark_failed.next(pause)
+
+        crawl_each = sfn.Map(self, "CrawlEachUrl", max_concurrency=1)
+        crawl_each.item_processor(fetch)
+
+        # 3. Save what happened to runs/<start time>.json.
+        save_summary = tasks.CallAwsService(
+            self,
+            "SaveRunSummary",
+            service="s3",
+            action="putObject",
+            parameters={
+                "Bucket": storage.bucket.bucket_name,
+                "Key.$": "States.Format('runs/{}.json', $$.Execution.StartTime)",
+                "Body.$": "$",  # the list itself; S3 stores it as JSON
+                "ContentType": "application/json",
+            },
+            iam_resources=[storage.bucket.arn_for_objects("runs/*")],
+        )
+
+        self.crawl = sfn.StateMachine(
+            self,
+            "CrawlWww",
+            state_machine_name="wildcatpath-crawl-www",
+            definition_body=sfn.DefinitionBody.from_chainable(
+                load_urls.next(crawl_each).next(save_summary)
+            ),
+            timeout=Duration.hours(1),
+        )
 
         Tags.of(self).add("project", "wildcatpath")
