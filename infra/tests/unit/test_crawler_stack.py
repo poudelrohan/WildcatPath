@@ -36,3 +36,14 @@ def test_crawl_is_polite_one_page_at_a_time_with_a_pause():
 def test_one_failed_page_does_not_stop_the_crawl():
     fetch = make_workflow_definition()["States"]["CrawlEachUrl"]["ItemProcessor"]["States"]["FetchOnePage"]
     assert fetch["Catch"][0]["Next"] == "MarkFailed"
+
+
+def test_fetch_page_can_write_pages_and_their_metadata_files_only():
+    app = cdk.App()
+    env = cdk.Environment(region="us-east-1")
+    storage = StorageStack(app, "TestStorage", env=env)
+    crawler = CrawlerStack(app, "TestCrawler", storage=storage, env=env)
+    policies = json.dumps(Template.from_stack(crawler).find_resources("AWS::IAM::Policy"))
+    assert "/raw/www/*" in policies
+    assert "/meta/raw/www/*" in policies
+    assert "/raw/catalog/*" not in policies  # catalog pages are uploaded by hand

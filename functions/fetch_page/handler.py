@@ -4,7 +4,8 @@ Input:  {"url": "https://www.cookman.edu/osas/tuition.html"}
 Output: {"url": ..., "result": "new" | "changed" | "unchanged" | "not_found" | "skipped", ...}
 
 Thin on purpose: the rules (scope, S3 names, hashing) live in wildcatpath_core.
-Decisions: docs/decisions/0001-s3-layout.md and 0002-dynamodb-crawl-state.md
+Decisions: docs/decisions/0001-s3-layout.md, 0002-dynamodb-crawl-state.md
+and 0003-managed-knowledge-base.md (the meta/ sidecar file)
 """
 
 import os
@@ -21,6 +22,7 @@ from wildcatpath_core.crawl import (
     normalize_url,
     raw_key_for,
 )
+from wildcatpath_core.knowledge import metadata_json, metadata_key_for
 
 BUCKET = os.environ["BUCKET_NAME"]
 TABLE_NAME = os.environ["TABLE_NAME"]
@@ -67,6 +69,13 @@ def handler(event, context):
         Body=body,
         ContentType=content_type,
         Metadata={"source-url": final_url, "fetched-at": now, "sha256": new_hash},
+    )
+    # The Knowledge Base reads this sidecar file to know the page's real URL (ADR 0003).
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=metadata_key_for(key),
+        Body=metadata_json(source_url=final_url, site="www").encode(),
+        ContentType="application/json",
     )
     duplicate_of = find_duplicate(new_hash, final_url)
     save_page(final_url, key, new_hash, content_type, aliases, duplicate_of, now)

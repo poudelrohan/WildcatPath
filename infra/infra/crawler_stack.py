@@ -93,8 +93,10 @@ class CrawlerStack(Stack):
             ),
         )
 
-        # Least privilege: write only under raw/www/, read/write only the Pages table.
+        # Least privilege: write only under raw/www/ (and its meta/ sidecar files),
+        # read/write only the Pages table.
         storage.bucket.grant_put(self.fetch_page, "raw/www/*")
+        storage.bucket.grant_put(self.fetch_page, "meta/raw/www/*")
         storage.pages_table.grant_read_write_data(self.fetch_page)
 
         # --- The crawl workflow (Step Functions) ---

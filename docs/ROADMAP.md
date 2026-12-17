@@ -100,12 +100,13 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 
 - [x] Before building: confirm prices and region ($5/GB-month, $0.001 per `Retrieve`, `us-east-1` supported; see ADR 0003 "Checks")
 - [ ] Submit the Anthropic use-case form in the Bedrock console so the account can call Claude Haiku 5.5 (needed by Phase 5)
-- [ ] One-file test: does a metadata file under `meta/` get picked up, and does `Retrieve` return `source_url`?
-- [ ] Metadata files: `fetch_page` writes `meta/...metadata.json` next to each page's path, with `source_url` and `site`. A small helper in `wildcatpath_core` builds the key and the JSON, with unit tests. (Confirm the exact layout in the managed S3 connector docs first.)
-- [ ] Backfill metadata files for the 202 pages already in `raw/www/`
-- [ ] CDK stack `WildcatPath-Knowledge`: an IAM role that can only read `raw/` and `meta/`, a Knowledge Base with `type: MANAGED`, and an S3 data source limited to `raw/www/` and `raw/catalog/`
-- [ ] First sync (ingestion job); check it reports no failed files
-- [ ] `Retrieve` test: "computer science credit hours" returns the right page, with its cookman.edu URL in the metadata
+- [x] One-file test: metadata files go at `meta/<full S3 key>.metadata.json`, and `Retrieve` returns `source_url` (2026-12-17)
+- [x] Metadata files: `fetch_page` writes `meta/<raw key>.metadata.json` (e.g. `meta/raw/www/osas/tuition.html.metadata.json`) with `source_url` and `site`. A small helper in `wildcatpath_core` builds the key and the JSON, with unit tests.
+- [x] Backfill metadata files for the 202 pages already in `raw/www/` (`scripts/backfill_metadata.py`)
+- [x] CDK stack `WildcatPath-Knowledge`: an IAM role that can only read `raw/` and `meta/`, a Knowledge Base with `type: MANAGED`, and an S3 data source limited to `raw/www/` and `raw/catalog/`
+- [x] First sync (ingestion job); check it reports no failed files (2026-12-17: 202 scanned, 202 indexed, 0 failed)
+- [x] `Retrieve` test on www pages: tuition, financial aid, drop deadline, library, ID card and the CS program all return the right page with its cookman.edu URL; the `site` filter works (2026-12-17)
+- [ ] `Retrieve` test: "computer science credit hours" returns the right catalog page (waits for the catalog pages in `raw/catalog/`)
 - [ ] Quality check: run `Retrieve` on ~10 audit questions. If menus or footers crowd the results, add a cleaning step that writes Markdown to `clean/` and point the Knowledge Base there instead
 - [ ] Crawl workflow: last step starts a Knowledge Base sync, so the weekly crawl keeps the index fresh
 
