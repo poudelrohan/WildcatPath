@@ -99,7 +99,7 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **AWS services:** Bedrock Knowledge Bases (managed), S3, Step Functions.
 
 - [x] Before building: confirm prices and region ($5/GB-month, $0.001 per `Retrieve`, `us-east-1` supported; see ADR 0003 "Checks")
-- [ ] Submit the Anthropic use-case form in the Bedrock console so the account can call Claude Haiku 5.5 (needed by Phase 5)
+- [ ] Bedrock model access: the Anthropic form returns "account not authorized" and every model (Nova too) is `NOT_AUTHORIZED`, so it needs an AWS support case. Meanwhile Phase 5 uses Gemini through its OpenAI-compatible API
 - [x] One-file test: metadata files go at `meta/<full S3 key>.metadata.json`, and `Retrieve` returns `source_url` (2026-12-17)
 - [x] Metadata files: `fetch_page` writes `meta/<raw key>.metadata.json` (e.g. `meta/raw/www/osas/tuition.html.metadata.json`) with `source_url` and `site`. A small helper in `wildcatpath_core` builds the key and the JSON, with unit tests.
 - [x] Backfill metadata files for the 202 pages already in `raw/www/` (`scripts/backfill_metadata.py`)
@@ -121,9 +121,9 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **You'll learn:** how RAG actually works, prompting, LLM calls through Bedrock.
 **AWS services:** Bedrock (Claude, Converse API), Bedrock Knowledge Bases (`Retrieve`).
 
-- [ ] Local Python script: `Retrieve` the top chunks from the Knowledge Base (filtered by catalog year when it matters) → send them to Claude on Bedrock with the Converse API → print the answer with source URLs
-- [ ] Prompt rules: answer only from the given sources, always cite, say "I don't know" otherwise
-- [ ] Run 10 of your audit questions; write down which fail and why
+- [x] Local Python script `scripts/ask.py`: `Retrieve` → keyword rewrite → second `Retrieve` → merge → answer with numbered source URLs. Model is a setting (Bedrock or any OpenAI-compatible API; Gemini for now)
+- [x] Prompt rules (`core/wildcatpath_core/prompts.py`): answer only from the given sources, always cite, say "I don't know" otherwise, use today's date for "this semester"
+- [x] Run 10 of your audit questions (2026-12-17): 6/10 at first; misses were search wording ("school email" vs "CIT Help Desk"). With the keyword rewrite: 9/10. The miss (CS credits) waits for the catalog pages
 
 **Done when:** most questions about one program get correct, cited answers.
 
@@ -134,14 +134,17 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **Goal:** a secure, deployed chat API.
 
 **You'll learn:** serverless APIs, authentication with JWTs, least-privilege IAM.
-**AWS services:** API Gateway (HTTP API) or a Lambda function URL with response streaming, Cognito, DynamoDB, Secrets Manager.
+**AWS services:** API Gateway (HTTP API), Cognito (Google sign-in), Lambda, DynamoDB, SSM Parameter Store. Decision: [ADR 0004](decisions/0004-chat-api-and-sign-in.md).
 
-- [ ] **Cognito** user pool for sign-up and sign-in
-- [ ] `/chat` endpoint: Lambda behind API Gateway with a Cognito authorizer. Use a function URL instead if you want streamed answers.
-- [ ] **DynamoDB** tables for users, chat history, and progress (on-demand billing)
-- [ ] Every Lambda gets its own IAM role with **only** the permissions it needs. Review them.
-- [ ] Rate limiting: API Gateway throttling plus a per-user daily question count in DynamoDB. A must, not a nice-to-have: every Knowledge Base search costs money
-- [ ] Integration tests against the deployed dev stack
+- [x] Chat flow moved into `wildcatpath_core.chat` (shared by `ask.py` and the Lambda), with tests
+- [x] **Cognito** user pool with **Google sign-in** (any Google account) and the hosted sign-in page (`WildcatPath-Auth`, 2026-12-18). Test sign-in from the terminal: `scripts/get_token.py`
+- [x] `POST /chat`: the `wildcatpath-chat` Lambda behind an HTTP API with a Cognito JWT authorizer (`WildcatPath-Api`). Streaming can come in Phase 7 if answers feel slow
+- [x] **DynamoDB** `wildcatpath-usage` table for daily question counts (on-demand billing, TTL). Chat history and progress wait for Phases 7–8
+- [x] Every Lambda gets its own IAM role with **only** the permissions it needs (chat: `dynamodb:UpdateItem`, `bedrock:Retrieve` on our KB, `ssm:GetParameters` on `/wildcatpath/chat/*`, `bedrock:InvokeModel` on approved models; checked by a unit test)
+- [x] Rate limiting, three layers: API Gateway throttling, a per-user daily question count, and a global daily cap. A must: anyone with a Google account can sign up, and every question costs money
+- [x] Model settings in SSM (provider, model ID, base URL; API key as SecureString), so switching to Bedrock later is a parameter change
+- [x] Checked by hand against the deployed stack (2026-12-18): signed-in question → 200 with a cited answer; no token or a fake token → 401; other paths → 404; counters go up per user and overall
+- [ ] Automated integration tests against the deployed dev stack (Phase 9 CI)
 
 **Done when:** a signed-in user can chat via curl, and an unsigned request is rejected.
 
