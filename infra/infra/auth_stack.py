@@ -16,9 +16,17 @@ SIGN_IN_DOMAIN_PREFIX = "wildcatpath-dev"
 # scripts/set_chat_settings.py from .env), never in git or in the template.
 GOOGLE_SECRET_NAME = "wildcatpath/google-oauth-client-secret"
 
+# Where the website runs. Sign-in sends people back to "<origin>/", and the chat
+# API accepts browser calls (CORS) only from these. Add the Amplify URL once it exists.
+SITE_ORIGINS = [
+    "http://localhost:5173",  # `npm run dev` in web/
+    "https://preview-udvq--wildcatpath.amplify.app",  # Amplify `preview` environment
+]
+
 # Where the sign-in page may send people back to, with their code.
 CALLBACK_URLS = [
     "http://localhost:8765/callback",  # scripts/get_token.py, for testing with curl
+    *[f"{origin}/" for origin in SITE_ORIGINS],
 ]
 
 

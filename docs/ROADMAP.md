@@ -155,14 +155,42 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **Goal:** a web app students can actually use.
 
 **You'll learn:** full-stack development, hosting on a CDN, streaming UIs.
-**AWS services:** Amplify Hosting (or S3 + CloudFront), Cognito.
+**AWS services:** Amplify Hosting (Gen 3), Cognito.
 
-- [ ] Next.js (or React) app with a chat page showing streamed answers and source links
-- [ ] Sign-in through Cognito (the Amplify UI library makes this easy)
-- [ ] Chat history page
-- [ ] Deploy on Amplify Hosting, connected to GitHub
+- [x] React (Vite) app in `web/`: chat page with cited answers; each `[n]` is a marker that links to its source page
+- [x] Google sign-in through Cognito (OIDC code flow with PKCE, `oidc-client-ts`); the API allows browser calls only from the site's origins (CORS)
+- [x] Chat history kept in the browser (moves to the server in Phase 7.5)
+- [x] Preview on Amplify Hosting: https://preview-udvq--wildcatpath.amplify.app
+- [ ] Sign in and ask a real question on the preview
+- [ ] Streamed answers (later, if answers feel slow)
 
-**Done when:** a friend can sign up and chat from their phone.
+**Done when:** you can sign in and chat from your phone.
+
+## Phase 7.5: Memory and saved chats
+
+**Goal:** WildcatPath remembers what you tell it about yourself ("I'm a CS junior", "I got a B in Calculus I") across days, and chats are saved on the server.
+
+**You'll learn:** structured output from an LLM, merging facts, multi-turn chat, DynamoDB key design.
+**AWS services:** DynamoDB, API Gateway, Lambda.
+
+- [ ] ADR 0005: what is stored, why, and every delete option (reverses ADR 0004's "no chat text stored")
+- [ ] `wildcatpath-users` table: profile/memory, conversations and messages, keyed by the Cognito `sub` (never by anything the browser sends)
+- [ ] API: list, open and delete chats; view, edit and delete memory; delete everything
+- [ ] **(You write)** the rewrite step also returns the facts the student stated about themselves, in fixed fields (major, classification, catalog year, GPA, courses with status and grade, notes)
+- [ ] **(You write)** merge rules: newer facts replace older ones; each fact keeps when it was said
+- [ ] Memory and the last few messages go into the prompt, so follow-ups ("what about spring?") work
+- [ ] Website: chat list from the server, a "What WildcatPath remembers" page, settings with memory on/off
+- [ ] Delete buttons that work separately: one chat, all chats (memory kept), one fact, all memory (chats kept), everything
+- [ ] Before real students: switch to a paid model tier (SSM settings only), recheck the privacy notes
+
+**Done when:** you tell it your major one day, and days later "show me my 4-year journey" knows it.
+
+## Phase 7.6: Design and accessibility pass
+
+- [ ] Redesign with a B-CU feel (maroon and gold), with no university logo, seal or mascot art, and the "unofficial" note kept
+- [ ] Settings, buttons and layout polish; mobile check
+- [ ] Accessibility audit: keyboard only, screen reader, contrast, reduced motion
+- [ ] Production deploy on Amplify (needs your yes)
 
 ---
 

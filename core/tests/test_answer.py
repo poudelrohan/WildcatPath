@@ -101,4 +101,4 @@ def test_merge_without_chunk_ids_uses_text():
 def test_rewrite_prompt_exists():
     from wildcatpath_core.prompts import REWRITE_PROMPT
 
-    assert "only the query" in REWRITE_PROMPT
+    assert '{"keywords": "...", "facts": {...}}' in REWRITE_PROMPT

@@ -1,15 +1,21 @@
 """chat Lambda: POST /chat behind API Gateway, signed-in users only (ADR 0004).
 
-Request:  {"question": "How much is tuition?", "catalog_year": "2024-2025" (optional)}
-Response: {"answer": "...", "sources": [{"number": 1, "url": "https://www.cookman.edu/..."}]}
-Errors:   400 bad request, 429 daily limit reached, 502 model failed.
+Request:  {"question": "How much is tuition?",
+           "conversation_id": "20261218T140211-a1b2c3d4" (optional: continue a saved chat),
+           "catalog_year": "2024-2025" (optional; else the one the student told us)}
+Response: {"answer": "...", "sources": [{"number": 1, "url": "https://www.cookman.edu/..."}],
+           "conversation_id": "...", "remembered": {facts saved from this question},
+           "saved": true}
+Errors:   400 bad request, 404 no such chat, 429 daily limit reached, 502 model failed.
 
 API Gateway has already checked the Google/Cognito token before this runs; the
 user's id ("sub") comes from the token's claims.
 
-Privacy: we never log or store the question text, only its length and timings.
+Memory and saved chats (ADR 0005): the student's memory and the chat's recent
+messages go to the model; the question, the answer and any new facts are saved
+in the users table. Logs still hold only lengths and timings, never text.
 Thin on purpose: the chat flow is wildcatpath_core.chat, the limits are
-wildcatpath_core.limits.
+wildcatpath_core.limits, the table is wildcatpath_core.store.
 """
 
 import json
@@ -22,21 +28,25 @@ import boto3
 from botocore.exceptions import ClientError
 
 from wildcatpath_core.answer import CATALOG_YEAR
-from wildcatpath_core.chat import answer_question
+from wildcatpath_core.chat import HISTORY_MESSAGES, answer_question
 from wildcatpath_core.limits import counter_update, global_key, user_key
+from wildcatpath_core.memory import merge_facts
 from wildcatpath_core.providers import kb_search, make_complete
+from wildcatpath_core.store import UserStore, is_conversation_id, new_conversation_id
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
 
 KNOWLEDGE_BASE_ID = os.environ["KNOWLEDGE_BASE_ID"]
 USAGE_TABLE = os.environ["USAGE_TABLE"]
+USERS_TABLE = os.environ["USERS_TABLE"]
 SETTINGS_PREFIX = os.environ["SETTINGS_PREFIX"]  # e.g. /wildcatpath/chat/
 USER_DAILY_LIMIT = int(os.environ["USER_DAILY_LIMIT"])
 GLOBAL_DAILY_LIMIT = int(os.environ["GLOBAL_DAILY_LIMIT"])
 SETTINGS_TTL_SECONDS = 300  # re-read SSM every 5 min, so a model switch needs no redeploy
 
 table = boto3.resource("dynamodb").Table(USAGE_TABLE)
+store = UserStore(boto3.resource("dynamodb").Table(USERS_TABLE))
 ssm = boto3.client("ssm")
 _settings: dict = {"loaded_at": 0.0}
 
@@ -58,10 +68,15 @@ def handler(event, context):
         return reply(400, {"error": "The request body must be JSON."})
     question = body.get("question")
     year = body.get("catalog_year")
+    conversation_id = body.get("conversation_id")
     if not isinstance(question, str) or not question.strip():
         return reply(400, {"error": "Send a question."})
     if year is not None and (not isinstance(year, str) or not CATALOG_YEAR.fullmatch(year)):
         return reply(400, {"error": "catalog_year must look like 2024-2025."})
+    if conversation_id is not None and not is_conversation_id(conversation_id):
+        return reply(400, {"error": "conversation_id is not valid."})
+    if conversation_id and not store.conversation(user_id, conversation_id):
+        return reply(404, {"error": "That chat doesn't exist anymore. Start a new one."})
 
     today = datetime.now(timezone.utc).date()
     try:
@@ -70,6 +85,11 @@ def handler(event, context):
     except LimitReached as limit:
         return reply(429, {"error": str(limit)})
 
+    profile = store.profile(user_id)
+    memory = profile["memory"] if profile["memory_enabled"] else {}
+    year = year or memory.get("catalog_year", {}).get("value")
+    history = store.recent_messages(user_id, conversation_id, HISTORY_MESSAGES) if conversation_id else []
+
     settings = load_settings()
     try:
         result = answer_question(
@@ -77,13 +97,31 @@ def handler(event, context):
             search=kb_search(KNOWLEDGE_BASE_ID, year),
             complete=make_complete(**settings),
             today=today.isoformat(),
+            memory=memory,
+            history=history,
         )
     except Exception:
         log.exception("answer failed")
         return reply(502, {"error": "Something went wrong getting an answer. Try again in a minute."})
 
+    now = datetime.now(timezone.utc)
+    conversation_id = conversation_id or new_conversation_id(now)
+    sources = [{"number": s.number, "url": s.url} for s in result.sources]
+    remembered = result.facts if profile["memory_enabled"] else {}
+    saved = True
+    try:
+        if remembered:
+            store.save_memory(user_id, merge_facts(profile["memory"], remembered, now.isoformat()))
+        store.save_turn(user_id, conversation_id, question, result.answer, sources, now)
+    except Exception:
+        # The student still gets the answer; the website says it wasn't saved.
+        log.exception("saving the chat failed")
+        saved = False
+
     log.info(json.dumps({
         "question_chars": len(question),
+        "history_messages": len(history),
+        "facts_saved": len(remembered) if saved else 0,
         "sources": len(result.sources),
         "provider": settings["provider"],
         "model": settings["model_id"],
@@ -91,7 +129,10 @@ def handler(event, context):
     }))
     return reply(200, {
         "answer": result.answer,
-        "sources": [{"number": s.number, "url": s.url} for s in result.sources],
+        "sources": sources,
+        "conversation_id": conversation_id,
+        "remembered": remembered if saved else {},
+        "saved": saved,
     })
 
 
