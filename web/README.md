@@ -1,6 +1,8 @@
 # WildcatPath website
 
-React + Vite chat site (Phase 7). Google sign-in through the Cognito user pool, answers from the chat API.
+React + Vite chat site. Google sign-in through the Cognito user pool, answers from the chat API, saved chats and a "What WildcatPath remembers" page.
+
+To check screens without AWS: run `npm run dev`, then in the browser console `sessionStorage.setItem('wildcatpath:mock', '1')` and reload. That turns on a fake sign-in and API (`src/dev/mockApi.ts`), dev builds only.
 
 ## Settings
 
@@ -25,5 +27,5 @@ npm install
 npm run dev          # http://localhost:5173
 npm run build && npm run lint
 aws amplifygen3 deploy                 # preview: https://preview-udvq--wildcatpath.amplify.app
-aws amplifygen3 deploy -e production   # only when you've decided to
+aws amplifygen3 deploy -e production   # https://wildcatpath.amplify.app
 ```

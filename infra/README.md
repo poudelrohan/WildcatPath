@@ -1,64 +1,20 @@
+# WildcatPath infrastructure (AWS CDK, Python)
 
-# Welcome to your CDK Python project!
+Five stacks, all in `us-east-1`:
 
-This is a blank project for CDK development with Python.
+| Stack | What's in it |
+|---|---|
+| `WildcatPath-Storage` | The data bucket (`raw/`, `meta/`) and the crawler's pages table |
+| `WildcatPath-Crawler` | Step Functions workflow `wildcatpath-crawl-www` + the `fetch_page` Lambda |
+| `WildcatPath-Knowledge` | Bedrock Managed Knowledge Base over `raw/www/` and `raw/catalog/` |
+| `WildcatPath-Auth` | Cognito user pool with Google sign-in; allowed site addresses in `SITE_ORIGINS` |
+| `WildcatPath-Api` | HTTP API (JWT check, CORS, throttling), chat and account Lambdas, users and usage tables |
 
-The `cdk.json` file tells the CDK Toolkit how to execute your app.
-
-This project is set up like a standard Python project.  The initialization
-process also creates a virtualenv within this project, stored under the `.venv`
-directory.  To create the virtualenv it assumes that there is a `python3`
-(or `python` for Windows) executable in your path with access to the `venv`
-package. If for any reason the automatic creation of the virtualenv fails,
-you can create the virtualenv manually.
-
-To manually create a virtualenv on MacOS and Linux:
-
-```
-$ python3 -m venv .venv
-```
-
-After the init process completes and the virtualenv is created, you can use the following
-step to activate your virtualenv.
-
-```
-$ source .venv/bin/activate
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+.venv/bin/python -m pytest                                   # template tests
+PATH="$PWD/.venv/bin:$PATH" AWS_PROFILE=wildcatpath-dev npx cdk diff
+PATH="$PWD/.venv/bin:$PATH" AWS_PROFILE=wildcatpath-dev npx cdk deploy WildcatPath-Auth WildcatPath-Api
 ```
 
-If you are a Windows platform, you would activate the virtualenv like this:
-
-```
-% .venv\Scripts\activate.bat
-```
-
-or if you are using PowerShell:
-
-```
-.\.venv\Scripts\Activate.ps1
-```
-
-Once the virtualenv is activated, you can install the required dependencies.
-
-```
-$ pip install -r requirements.txt
-```
-
-At this point you can now synthesize the CloudFormation template for this code.
-
-```
-$ cdk synth
-```
-
-To add additional dependencies, for example other CDK libraries, just add
-them to your `requirements.txt` file and rerun the `python -m pip install -r requirements.txt`
-command.
-
-## Useful commands
-
- * `cdk ls`          list all stacks in the app
- * `cdk synth`       emits the synthesized CloudFormation template
- * `cdk deploy`      deploy this stack to your default AWS account/region
- * `cdk diff`        compare deployed stack with current state
- * `cdk docs`        open CDK documentation
-
-Enjoy!
+The Google client ID is read from the repo's `.env` (`GOOGLE_CLIENT_ID`); its secret lives in Secrets Manager. Tables and the bucket are kept (`RETAIN`) if a stack is deleted.

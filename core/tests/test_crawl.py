@@ -1,7 +1,6 @@
 import pytest
 
 from wildcatpath_core.crawl import (
-    clean_key_for,
     content_hash,
     has_changed,
     is_in_scope,
@@ -81,14 +80,6 @@ def test_same_url_always_gives_same_key():
 def test_raw_key_rejects_path_tricks():
     with pytest.raises(ValueError):
         raw_key_for("https://www.cookman.edu/osas/%2e%2e/%2e%2e/secret.html")
-
-
-def test_clean_key_swaps_folder_and_adds_md():
-    assert clean_key_for("raw/www/osas/tuition.html") == "clean/www/osas/tuition.html.md"
-
-
-def test_clean_keys_never_collide_for_html_and_pdf_with_same_name():
-    assert clean_key_for("raw/www/x/form.html") != clean_key_for("raw/www/x/form.pdf")
 
 
 # --- change detection ------------------------------------------------------

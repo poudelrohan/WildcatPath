@@ -30,7 +30,13 @@ def chat(monkeypatch):
 
     class FakeTable:
         def update_item(self, Key, ExpressionAttributeValues, **kwargs):
-            key, limit = Key["pk"], ExpressionAttributeValues[":limit"]
+            key = Key["pk"]
+            if ":minus" in ExpressionAttributeValues:  # refund_update
+                if counts.get(key, 0) <= 0:
+                    raise ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "UpdateItem")
+                counts[key] -= 1
+                return
+            limit = ExpressionAttributeValues[":limit"]
             if counts.get(key, 0) >= limit:
                 raise ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "UpdateItem")
             counts[key] = counts.get(key, 0) + 1
@@ -185,3 +191,22 @@ def test_answer_still_returned_when_saving_fails(chat, monkeypatch):
     monkeypatch.setattr(chat.store, "save_turn", broken)
     status, body = ask(chat, {"question": "q"})
     assert status == 200 and body["saved"] is False and body["answer"]
+
+
+def test_failed_answer_does_not_use_up_a_question(chat, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("model down")
+
+    monkeypatch.setattr(chat, "answer_question", boom)
+    for _ in range(3):
+        assert chat.handler(event({"question": "q"}), None)["statusCode"] == 502
+    assert all(n == 0 for n in chat.counts.values())
+
+
+def test_global_limit_does_not_use_up_the_students_question(chat, monkeypatch):
+    monkeypatch.setattr(chat, "GLOBAL_DAILY_LIMIT", 0 + 1)
+    assert chat.handler(event({"question": "q"}), None)["statusCode"] == 200
+    response = chat.handler(event({"question": "q"}, sub="user-2"), None)
+    assert response["statusCode"] == 429
+    assert "busy" in json.loads(response["body"])["error"]
+    assert chat.counts.get(next(k for k in chat.counts if "user-2" in k), 0) == 0

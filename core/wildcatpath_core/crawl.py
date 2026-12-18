@@ -73,13 +73,6 @@ def raw_key_for(url: str) -> str:
     return f"raw/www/{path}"
 
 
-def clean_key_for(raw_key: str) -> str:
-    """S3 key for the Markdown version: swap raw/ for clean/ and add .md."""
-    if not raw_key.startswith("raw/"):
-        raise ValueError(f"not a raw key: {raw_key!r}")
-    return "clean/" + raw_key.removeprefix("raw/") + ".md"
-
-
 def content_hash(data: bytes) -> str:
     """Fingerprint of a file's bytes. Same bytes means same hash."""
     return "sha256:" + hashlib.sha256(data).hexdigest()

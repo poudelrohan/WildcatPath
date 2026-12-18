@@ -37,3 +37,11 @@ def test_update_adds_one_only_below_the_limit():
 def test_limit_must_be_positive():
     with pytest.raises(ValueError):
         counter_update(0, DAY)
+
+
+def test_refund_takes_one_back_but_never_below_zero():
+    from wildcatpath_core.limits import refund_update
+
+    update = refund_update()
+    assert update["ExpressionAttributeValues"][":minus"] == -1
+    assert "question_count > :zero" in update["ConditionExpression"]

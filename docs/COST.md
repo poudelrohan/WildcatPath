@@ -34,6 +34,8 @@ At this scale almost every AWS service is free or costs pennies. **The LLM is th
 
 ## 2. LLM (Claude on Amazon Bedrock)
 
+> **Today:** Bedrock model access isn't approved on the account yet, so answers come from Gemini (`gemini-3.5-flash-lite`) through its OpenAI-compatible API, on Google's free tier: $0 for the model. Each question makes two Knowledge Base searches (the question, then keywords), so about $0.002 per question. The Claude numbers below apply after switching back (an SSM setting, no code change).
+
 Reference prices on Anthropic's own API, per 1 million tokens. Bedrock prices are typically similar but **check the Bedrock pricing page** and which models your region offers.
 
 | Model | Input | Output | Use it for |

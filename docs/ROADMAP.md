@@ -15,13 +15,13 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 - [x] First-pass cost estimate ([COST.md](COST.md))
 - [x] Decide to build AWS-first (2026-12-16)
 - [ ] Read this roadmap and COST.md; change anything you disagree with
-- [ ] `git init`, first commit, push to a new GitHub repo
+- [x] `git init`, first commit, push to a new GitHub repo
 
 ---
 
 ## Phase 0.5: AWS account setup (do this before ANY other AWS work)
 
-**Goal:** a safe AWS account that can't surprise you with a bill. Step-by-step: [aws-setup.md](aws-setup.md).
+**Goal:** a safe AWS account that can't surprise you with a bill. 
 
 **You'll learn:** IAM, account security, billing controls.
 **AWS services:** IAM, AWS Budgets, CloudTrail, AWS CLI, CDK.
@@ -61,7 +61,7 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 
 **You'll learn:** cloud architecture, NoSQL data modeling, writing ADRs.
 
-- [ ] Finalize the diagram in [architecture.md](architecture.md)
+- [x] Finalize the diagram in [architecture.md](architecture.md)
 - [ ] Design the **DynamoDB** tables from your access patterns (list the queries first, then the keys)
 - [ ] Design the **S3 layout** (`raw/`, `clean/`, `pdf/`, with catalog year and date in the keys)
 - [ ] Write ADRs for: LLM per task, crawler design. *(Vector store, embedding model and chunking: decided by the Managed Knowledge Base, [ADR 0003](decisions/0003-managed-knowledge-base.md).)*
@@ -102,7 +102,7 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 - [ ] Bedrock model access: the Anthropic form returns "account not authorized" and every model (Nova too) is `NOT_AUTHORIZED`, so it needs an AWS support case. Meanwhile Phase 5 uses Gemini through its OpenAI-compatible API
 - [x] One-file test: metadata files go at `meta/<full S3 key>.metadata.json`, and `Retrieve` returns `source_url` (2026-12-17)
 - [x] Metadata files: `fetch_page` writes `meta/<raw key>.metadata.json` (e.g. `meta/raw/www/osas/tuition.html.metadata.json`) with `source_url` and `site`. A small helper in `wildcatpath_core` builds the key and the JSON, with unit tests.
-- [x] Backfill metadata files for the 202 pages already in `raw/www/` (`scripts/backfill_metadata.py`)
+- [x] Backfill metadata files for the 202 pages already in `raw/www/` (one-time script, since removed: `fetch_page` now writes them)
 - [x] CDK stack `WildcatPath-Knowledge`: an IAM role that can only read `raw/` and `meta/`, a Knowledge Base with `type: MANAGED`, and an S3 data source limited to `raw/www/` and `raw/catalog/`
 - [x] First sync (ingestion job); check it reports no failed files (2026-12-17: 202 scanned, 202 indexed, 0 failed)
 - [x] `Retrieve` test on www pages: tuition, financial aid, drop deadline, library, ID card and the CS program all return the right page with its cookman.edu URL; the `site` filter works (2026-12-17)
@@ -161,7 +161,7 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 - [x] Google sign-in through Cognito (OIDC code flow with PKCE, `oidc-client-ts`); the API allows browser calls only from the site's origins (CORS)
 - [x] Chat history kept in the browser (moves to the server in Phase 7.5)
 - [x] Preview on Amplify Hosting: https://preview-udvq--wildcatpath.amplify.app
-- [ ] Sign in and ask a real question on the preview
+- [x] Sign in and ask a real question on the preview
 - [ ] Streamed answers (later, if answers feel slow)
 
 **Done when:** you can sign in and chat from your phone.
@@ -173,24 +173,24 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 **You'll learn:** structured output from an LLM, merging facts, multi-turn chat, DynamoDB key design.
 **AWS services:** DynamoDB, API Gateway, Lambda.
 
-- [ ] ADR 0005: what is stored, why, and every delete option (reverses ADR 0004's "no chat text stored")
-- [ ] `wildcatpath-users` table: profile/memory, conversations and messages, keyed by the Cognito `sub` (never by anything the browser sends)
-- [ ] API: list, open and delete chats; view, edit and delete memory; delete everything
-- [ ] **(You write)** the rewrite step also returns the facts the student stated about themselves, in fixed fields (major, classification, catalog year, GPA, courses with status and grade, notes)
-- [ ] **(You write)** merge rules: newer facts replace older ones; each fact keeps when it was said
-- [ ] Memory and the last few messages go into the prompt, so follow-ups ("what about spring?") work
-- [ ] Website: chat list from the server, a "What WildcatPath remembers" page, settings with memory on/off
-- [ ] Delete buttons that work separately: one chat, all chats (memory kept), one fact, all memory (chats kept), everything
+- [x] ADR 0005: what is stored, why, and every delete option (reverses ADR 0004's "no chat text stored")
+- [x] `wildcatpath-users` table: profile/memory, conversations and messages, keyed by the Cognito `sub` (never by anything the browser sends)
+- [x] API: list, open and delete chats; view, edit and delete memory; delete everything
+- [x] **(You write)** the rewrite step also returns the facts the student stated about themselves, in fixed fields (major, classification, catalog year, GPA, courses with status and grade, notes)
+- [x] **(You write)** merge rules: newer facts replace older ones; each fact keeps when it was said
+- [x] Memory and the last few messages go into the prompt, so follow-ups ("what about spring?") work
+- [x] Website: chat list from the server, a "What WildcatPath remembers" page, settings with memory on/off
+- [x] Delete buttons that work separately: one chat, all chats (memory kept), one fact, all memory (chats kept), everything
 - [ ] Before real students: switch to a paid model tier (SSM settings only), recheck the privacy notes
 
 **Done when:** you tell it your major one day, and days later "show me my 4-year journey" knows it.
 
 ## Phase 7.6: Design and accessibility pass
 
-- [ ] Redesign with a B-CU feel (maroon and gold), with no university logo, seal or mascot art, and the "unofficial" note kept
-- [ ] Settings, buttons and layout polish; mobile check
-- [ ] Accessibility audit: keyboard only, screen reader, contrast, reduced motion
-- [ ] Production deploy on Amplify (needs your yes)
+- [x] Redesign with a B-CU feel (maroon and gold), with no university logo, seal or mascot art, and the "unofficial" note kept
+- [x] Settings, buttons and layout polish; mobile check
+- [ ] Accessibility audit: keyboard only, screen reader, contrast, reduced motion *(contrast checked, reduced motion respected, dialogs and switch are Radix; keyboard-only and screen reader passes still to do)*
+- [x] Production deploy on Amplify (needs your yes) (2026-12-18: https://wildcatpath.amplify.app)
 
 ---
 
@@ -250,6 +250,6 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 
 - [ ] Thumbs up/down on every answer, saved to DynamoDB
 - [ ] Let 5–10 classmates use it; collect what breaks
-- [ ] Final README: architecture diagram, AWS services used and why, results, screenshots
+- [ ] Final README: architecture diagram, AWS services used and why, results, screenshots *(diagram and services done 2026-12-18; results and screenshots after the Phase 10 evals)*
 - [ ] Resume bullets from your real numbers
 - [ ] Optional: take the AWS Certified Cloud Practitioner or Solutions Architect – Associate exam

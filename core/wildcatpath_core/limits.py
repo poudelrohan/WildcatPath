@@ -47,3 +47,16 @@ def counter_update(limit: int, day: date) -> dict:
         "ExpressionAttributeValues": {":one": 1, ":limit": limit, ":exp": expires_at(day)},
         "ReturnValues": "UPDATED_NEW",
     }
+
+
+def refund_update() -> dict:
+    """UpdateItem arguments: take back 1, for a question that got no answer.
+
+    The condition keeps the count from going below zero (for example if the
+    counter expired in between).
+    """
+    return {
+        "UpdateExpression": "ADD question_count :minus",
+        "ConditionExpression": "question_count > :zero",
+        "ExpressionAttributeValues": {":minus": -1, ":zero": 0},
+    }

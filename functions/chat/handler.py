@@ -29,7 +29,7 @@ from botocore.exceptions import ClientError
 
 from wildcatpath_core.answer import CATALOG_YEAR
 from wildcatpath_core.chat import HISTORY_MESSAGES, answer_question
-from wildcatpath_core.limits import counter_update, global_key, user_key
+from wildcatpath_core.limits import counter_update, global_key, refund_update, user_key
 from wildcatpath_core.memory import merge_facts
 from wildcatpath_core.providers import kb_search, make_complete
 from wildcatpath_core.store import UserStore, is_conversation_id, new_conversation_id
@@ -79,10 +79,15 @@ def handler(event, context):
         return reply(404, {"error": "That chat doesn't exist anymore. Start a new one."})
 
     today = datetime.now(timezone.utc).date()
+    user_counter, global_counter = user_key(user_id, today), global_key(today)
     try:
-        count_question(user_key(user_id, today), USER_DAILY_LIMIT, today)
-        count_question(global_key(today), GLOBAL_DAILY_LIMIT, today)
+        count_question(user_counter, USER_DAILY_LIMIT, today)
     except LimitReached as limit:
+        return reply(429, {"error": str(limit)})
+    try:
+        count_question(global_counter, GLOBAL_DAILY_LIMIT, today)
+    except LimitReached as limit:
+        give_back(user_counter)  # the student didn't get to ask, so it doesn't count
         return reply(429, {"error": str(limit)})
 
     profile = store.profile(user_id)
@@ -102,6 +107,8 @@ def handler(event, context):
         )
     except Exception:
         log.exception("answer failed")
+        give_back(user_counter)  # no answer, so the question doesn't count
+        give_back(global_counter)
         return reply(502, {"error": "Something went wrong getting an answer. Try again in a minute."})
 
     now = datetime.now(timezone.utc)
@@ -146,6 +153,14 @@ def count_question(key: str, limit: int, day) -> None:
             raise LimitReached(f"You've asked {limit} questions today. Come back tomorrow!") from None
         log.warning("global daily limit reached")
         raise LimitReached("WildcatPath is very busy today. Please try again tomorrow.") from None
+
+
+def give_back(key: str) -> None:
+    """Undo one count. Best effort: a failure here must not hide the real error."""
+    try:
+        table.update_item(Key={"pk": key}, **refund_update())
+    except Exception:
+        log.warning("could not give back a question count")
 
 
 def load_settings() -> dict:

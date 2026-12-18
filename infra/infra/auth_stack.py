@@ -21,6 +21,7 @@ GOOGLE_SECRET_NAME = "wildcatpath/google-oauth-client-secret"
 SITE_ORIGINS = [
     "http://localhost:5173",  # `npm run dev` in web/
     "https://preview-udvq--wildcatpath.amplify.app",  # Amplify `preview` environment
+    "https://wildcatpath.amplify.app",  # Amplify `production` environment
 ]
 
 # Where the sign-in page may send people back to, with their code.
