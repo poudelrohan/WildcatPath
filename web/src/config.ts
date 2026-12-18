@@ -8,10 +8,16 @@ function required(name: string): string {
   return value.replace(/\/$/, '')
 }
 
-export const config = {
+const base = {
   region: 'us-east-1',
   userPoolId: required('VITE_USER_POOL_ID'), // WildcatPath-Auth output UserPoolId
   clientId: required('VITE_USER_POOL_CLIENT_ID'), // WildcatPath-Auth output UserPoolClientId
   signInUrl: required('VITE_SIGN_IN_URL'), // WildcatPath-Auth output SignInUrl
   chatUrl: required('VITE_CHAT_URL'), // WildcatPath-Api output ChatUrl
 }
+
+// Every route lives next to /chat: https://<api>/chat -> https://<api>
+const apiUrl = base.chatUrl.replace(/\/chat$/, '')
+
+
+export const config = { ...base, apiUrl }

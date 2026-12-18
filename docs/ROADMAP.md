@@ -48,7 +48,7 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 
 - [x] Check `robots.txt` (done: see data-audit.md). Still to do: read the site's terms of use
 - [ ] Finish the "Still to check" list in data-audit.md
-- [x] Pick the MVP programs: **Computer Science, B.S.** (2024–25 + 2025–27 catalogs)
+- [x] Pick the MVP programs: **Computer Science, B.S.** and **Computer Engineering, B.S.** (2025–27 catalog only)
 - [x] Write 20–30 real student questions with source URLs: 33 in data-audit.md (a few answers still TBD)
 
 **Done when:** every question points to the exact page that answers it.
@@ -106,7 +106,7 @@ Tick boxes as you go (`- [x]`). This file is the source of truth for "where are 
 - [x] CDK stack `WildcatPath-Knowledge`: an IAM role that can only read `raw/` and `meta/`, a Knowledge Base with `type: MANAGED`, and an S3 data source limited to `raw/www/` and `raw/catalog/`
 - [x] First sync (ingestion job); check it reports no failed files (2026-12-17: 202 scanned, 202 indexed, 0 failed)
 - [x] `Retrieve` test on www pages: tuition, financial aid, drop deadline, library, ID card and the CS program all return the right page with its cookman.edu URL; the `site` filter works (2026-12-17)
-- [ ] `Retrieve` test: "computer science credit hours" returns the right catalog page (waits for the catalog pages in `raw/catalog/`)
+- [x] `Retrieve` test (2026-12-18): CS and CE catalog pages saved as Markdown in `inbox/catalog/2025-2027/`, uploaded with `scripts/upload_catalog.py`; 5/5 catalog questions correct (prerequisites, credit hours, semester plan, gen ed)
 - [ ] Quality check: run `Retrieve` on ~10 audit questions. If menus or footers crowd the results, add a cleaning step that writes Markdown to `clean/` and point the Knowledge Base there instead
 - [ ] Crawl workflow: last step starts a Knowledge Base sync, so the weekly crawl keeps the index fresh
 

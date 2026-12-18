@@ -60,3 +60,17 @@ def metadata_json(source_url: str, site: str, catalog_year: str | None = None) -
     if len(text.encode()) > MAX_METADATA_BYTES:
         raise ValueError(f"metadata is over Bedrock's {MAX_METADATA_BYTES} byte limit")
     return text
+
+
+# Catalog pages saved by hand are Markdown files whose first line names the page:
+#   Source: https://catalog.cookman.edu/preview_program.php?catoid=51&poid=5017
+CATALOG_SOURCE = re.compile(r"Source: (https://catalog\.cookman\.edu/\S+)")
+
+
+def catalog_source_url(text: str) -> str:
+    """The catalog page a saved Markdown file came from, read from its first line."""
+    first_line = text.split("\n", 1)[0].strip()
+    match = CATALOG_SOURCE.fullmatch(first_line)
+    if not match:
+        raise ValueError(f"first line must be 'Source: https://catalog.cookman.edu/...', got {first_line[:80]!r}")
+    return match.group(1)

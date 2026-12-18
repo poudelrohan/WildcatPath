@@ -7,3 +7,6 @@ node_modules/
 .env.*
 .DS_Store
 .token
+
+# PDFs and saved pages waiting to be uploaded to S3 raw/ (they live in S3, not git)
+inbox/

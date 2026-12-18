@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from wildcatpath_core.knowledge import metadata_json, metadata_key_for
+from wildcatpath_core.knowledge import catalog_source_url, metadata_json, metadata_key_for
 
 TUITION = "https://www.cookman.edu/osas/tuition.html"
 
@@ -70,3 +70,19 @@ def test_bad_site_or_catalog_year_is_rejected(site, year):
 def test_metadata_over_10_kb_is_rejected():
     with pytest.raises(ValueError):
         metadata_json("https://www.cookman.edu/" + "a" * 11_000, "www")
+
+
+def test_catalog_source_url_reads_the_first_line():
+    text = "Source: https://catalog.cookman.edu/preview_program.php?catoid=51&poid=5017\nCatalog: ...\n\n# Computer Science"
+    assert catalog_source_url(text) == "https://catalog.cookman.edu/preview_program.php?catoid=51&poid=5017"
+
+
+@pytest.mark.parametrize("first_line", [
+    "# Computer Science",                                  # no Source line
+    "Source: https://www.cookman.edu/registrar/",          # not the catalog
+    "Source: http://catalog.cookman.edu/index.php",        # not https
+    "Source: https://catalog.cookman.edu/a extra words",   # junk after the address
+])
+def test_catalog_source_url_rejects_other_first_lines(first_line):
+    with pytest.raises(ValueError):
+        catalog_source_url(first_line + "\nmore text")
